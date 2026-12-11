@@ -76,7 +76,7 @@ jobs:
 
 ## Status
 
-- Working: the engine, CLI, MCP server and compile package have unit tests; see the latest local run in the commit history. The web app builds and is deployed on Vercel at https://shiprank-web-cqm7.vercel.app.
+- Working: `pnpm test` runs 675 unit tests across engine (388), web (188), CLI (61), compile (33) and MCP (5), all passing; one compile test that calls the live Anthropic API is skipped without a key. CI runs lint, typecheck, test and build. The web app is deployed on Vercel at https://shiprank-web-cqm7.vercel.app.
 - Heuristic, not proof: checks are static pattern checks over source files. A pass means the pattern wasn't found, not that the app is secure.
 - Some checks are still stubs (confidence 0). They're listed as not implemented and excluded from the score.
 - Payments (Stripe) and regression emails (Resend) exist in code but are optional and off without keys.
