@@ -46,12 +46,13 @@ export function DareProgress({ jobId }: { jobId: string }) {
   const [job, setJob] = useState<JobPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
-  const started = useRef(Date.now());
+  const started = useRef<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     let kicked = false;
-    let interval: ReturnType<typeof setInterval> | undefined;
+    started.current ??= Date.now();
+    const startedAt = started.current;
 
     async function tick() {
       try {
@@ -68,7 +69,7 @@ export function DareProgress({ jobId }: { jobId: string }) {
         if (!cancelled) {
           setJob(data);
           if (data.status === "complete" || data.status === "failed") {
-            if (interval) clearInterval(interval);
+            clearInterval(interval);
           }
         }
       } catch {
@@ -76,16 +77,16 @@ export function DareProgress({ jobId }: { jobId: string }) {
       }
     }
 
-    void tick();
-    interval = setInterval(() => {
+    const interval = setInterval(() => {
       void tick();
     }, 2000);
+    void tick();
     const clock = setInterval(() => {
-      setElapsed(Math.floor((Date.now() - started.current) / 1000));
+      setElapsed(Math.floor((Date.now() - startedAt) / 1000));
     }, 1000);
     return () => {
       cancelled = true;
-      if (interval) clearInterval(interval);
+      clearInterval(interval);
       clearInterval(clock);
     };
   }, [jobId]);

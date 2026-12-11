@@ -37,24 +37,28 @@ export function ScoreReveal({
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
+    let raf = 0;
     if (!animate || reduced) {
-      setShown(score);
-      setStamp(false);
-      return;
+      raf = requestAnimationFrame(() => {
+        setShown(score);
+        setStamp(false);
+      });
+      return () => cancelAnimationFrame(raf);
     }
 
-    setStamp(true);
-    setShown(0);
     const start = performance.now();
     const ms = 500;
-    let raf = 0;
+    raf = requestAnimationFrame(() => {
+      setStamp(true);
+      setShown(0);
+      raf = requestAnimationFrame(tick);
+    });
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / ms);
       const eased = 1 - (1 - t) ** 3;
       setShown(Math.round(score * eased));
       if (t < 1) raf = requestAnimationFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [animate, score]);
 

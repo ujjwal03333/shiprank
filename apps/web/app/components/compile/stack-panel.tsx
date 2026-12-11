@@ -22,37 +22,40 @@ function StackChip({ stackKey }: { stackKey: StackKey }) {
   );
 }
 
+type RiskSource = "real" | "default" | "none";
+interface RiskResult {
+  /** The stack the result was fetched for, so stale results are never shown. */
+  stack: string;
+  text: string | null;
+  source: RiskSource | null;
+}
+
 function RiskLine({ stackKeys }: { stackKeys: StackKey[] }) {
-  const [text, setText] = useState<string | null>(null);
-  const [source, setSource] = useState<"real" | "default" | "none" | null>(null);
+  const stack = stackKeys.join(",");
+  const [result, setResult] = useState<RiskResult | null>(null);
 
   useEffect(() => {
-    if (stackKeys.length === 0) {
-      setText(null);
-      setSource(null);
-      return;
-    }
+    if (stack === "") return;
     let alive = true;
-    const params = new URLSearchParams({ stack: stackKeys.join(",") });
+    const params = new URLSearchParams({ stack });
     fetch(`/api/compile/risk?${params}`)
       .then((res) => res.json())
-      .then((data: { text: string | null; source: "real" | "default" | "none" }) => {
-        if (!alive) return;
-        setText(data.text);
-        setSource(data.source);
+      .then((data: { text: string | null; source: RiskSource }) => {
+        if (alive) setResult({ stack, text: data.text, source: data.source });
       })
       .catch(() => {
-        if (alive) {
-          setText(null);
-          setSource(null);
-        }
+        if (alive) setResult({ stack, text: null, source: null });
       });
     return () => {
       alive = false;
     };
-  }, [stackKeys.join(",")]);
+  }, [stack]);
 
-  if (!text) return null;
+  // Empty or stale (fetched for a different stack) results render nothing.
+  const current = result?.stack === stack ? result : null;
+  const text = current?.text ?? null;
+  const source = current?.source ?? null;
+  if (stack === "" || !text) return null;
 
   return (
     <p className="reveal flex items-start gap-1.5 font-body text-xs leading-relaxed text-ink-subtle">

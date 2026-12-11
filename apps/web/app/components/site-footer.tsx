@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 const linkClass =
   "font-mono text-xs text-ink-subtle transition-colors hover:text-ink";
 
@@ -12,24 +14,24 @@ export function SiteFooter() {
           aria-label="Footer"
           className="flex flex-wrap items-center gap-x-4 gap-y-2"
         >
-          <a href="/dare" className={linkClass}>
+          <Link href="/dare" className={linkClass}>
             Dare
-          </a>
-          <a href="/leaderboard" className={linkClass}>
+          </Link>
+          <Link href="/leaderboard" className={linkClass}>
             Board
-          </a>
-          <a href="/about" className={linkClass}>
+          </Link>
+          <Link href="/about" className={linkClass}>
             About
-          </a>
-          <a href="/compile" className={linkClass}>
+          </Link>
+          <Link href="/compile" className={linkClass}>
             Compile
-          </a>
-          <a href="/privacy" className={linkClass}>
+          </Link>
+          <Link href="/privacy" className={linkClass}>
             Privacy
-          </a>
-          <a href="/terms" className={linkClass}>
+          </Link>
+          <Link href="/terms" className={linkClass}>
             Terms
-          </a>
+          </Link>
           <code className="font-mono text-xs text-ink-subtle">npx shiprank</code>
         </nav>
       </div>

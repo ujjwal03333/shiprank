@@ -82,3 +82,17 @@ describe("estimateDelta / defaultAgentPrompt", () => {
     expect(p).toContain("This check must pass: SEC-003");
   });
 });
+
+describe("isAgentPlatform", () => {
+  it("recognises known agent platforms case- and whitespace-insensitively", () => {
+    expect(isAgentPlatform("cursor")).toBe(true);
+    expect(isAgentPlatform("  Lovable ")).toBe(true);
+  });
+
+  it("returns false for unknown, empty, or missing platforms", () => {
+    expect(isAgentPlatform("notepad")).toBe(false);
+    expect(isAgentPlatform("")).toBe(false);
+    expect(isAgentPlatform(null)).toBe(false);
+    expect(isAgentPlatform(undefined)).toBe(false);
+  });
+});

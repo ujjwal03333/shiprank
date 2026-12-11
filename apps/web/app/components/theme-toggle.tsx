@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 type Theme = "light" | "dark" | "system";
 
 const ICON_SIZE = 16;
+const STORAGE_KEY = "shiprank-theme";
 
 function getSystemTheme(): "light" | "dark" {
   return window.matchMedia("(prefers-color-scheme: dark)").matches
@@ -18,38 +19,53 @@ function applyTheme(theme: Theme) {
 }
 
 function readStoredTheme(): Theme {
-  const raw = localStorage.getItem("shiprank-theme");
+  const raw = localStorage.getItem(STORAGE_KEY);
   if (raw === "light" || raw === "dark" || raw === "system") return raw;
   return "dark";
 }
 
+const listeners = new Set<() => void>();
+
+/**
+ * The stored theme is external state (localStorage + OS preference), so it is
+ * read with useSyncExternalStore instead of being copied into React state in
+ * an effect. The server snapshot is null, which renders the placeholder and
+ * avoids a hydration mismatch.
+ */
+function subscribe(onChange: () => void): () => void {
+  listeners.add(onChange);
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  const onSystemChange = () => {
+    if (readStoredTheme() === "system") applyTheme("system");
+    onChange();
+  };
+  mq.addEventListener("change", onSystemChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    listeners.delete(onChange);
+    mq.removeEventListener("change", onSystemChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+function storeTheme(theme: Theme) {
+  localStorage.setItem(STORAGE_KEY, theme);
+  applyTheme(theme);
+  listeners.forEach((listener) => listener());
+}
+
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme | null>(null);
+  const theme = useSyncExternalStore<Theme | null>(subscribe, readStoredTheme, () => null);
 
   useEffect(() => {
-    const initial = readStoredTheme();
-    setTheme(initial);
-    applyTheme(initial);
-
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const handler = () => {
-      const current = readStoredTheme();
-      if (current === "system") {
-        applyTheme("system");
-        setTheme("system");
-      }
-    };
-    mq.addEventListener("change", handler);
-    return () => mq.removeEventListener("change", handler);
-  }, []);
+    if (theme) applyTheme(theme);
+  }, [theme]);
 
   function cycle() {
     const order: Theme[] = ["dark", "light", "system"];
     const current = theme ?? "dark";
     const next = order[(order.indexOf(current) + 1) % order.length]!;
-    setTheme(next);
-    localStorage.setItem("shiprank-theme", next);
-    applyTheme(next);
+    storeTheme(next);
   }
 
   if (theme === null) {
