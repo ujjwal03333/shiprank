@@ -23,6 +23,7 @@
     "@shiprank/database": "workspace:*",
     "@shiprank/engine": "workspace:*",
     "@shiprank/tsconfig": "workspace:*",
+    "@types/node": "^20",
     "tsup": "^8.5.1",
     "typescript": "^5.7.2",
     "vitest": "^3.1.4"
