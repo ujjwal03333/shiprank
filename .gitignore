@@ -11,3 +11,5 @@ coverage
 supabase/.temp/
 **/supabase/.temp/
 .env*
+!.env.example
+.claude/
