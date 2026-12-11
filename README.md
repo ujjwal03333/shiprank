@@ -57,11 +57,21 @@ node packages/cli/dist/bin.js path/to/project
 
 The web app needs Supabase credentials. Copy `.env.example` to `apps/web/.env.local` and fill it in; never commit real values. `ANTHROPIC_API_KEY` is optional. Without it, compile uses its deterministic fallback.
 
-Use it as a GitHub check (`.github/workflows/ship-license.example.yml`):
+Use it as a GitHub check by pasting this into `.github/workflows/ship-license.yml` in your repo (`npx shiprank` exits 1 when the verdict is Hold). A longer version that also links the report card in the job summary is in [`.github/workflows/ship-license.example.yml`](.github/workflows/ship-license.example.yml); it is disabled on this repo.
 
 ```yaml
-- uses: actions/checkout@v4
-- run: npx --yes shiprank --ci --threshold 60
+name: Ship License
+on:
+  pull_request:
+  push:
+jobs:
+  ship-license:
+    name: Ship License
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ship License
+        run: npx --yes shiprank
 ```
 
 ## Status
@@ -82,11 +92,11 @@ packages/compile            prompt compiler + stack constraints
 packages/database           Supabase migrations + shared types
 packages/ui                 design tokens
 packages/config-typescript  shared strict tsconfig
-docs/                       architecture notes and AI-assistant working docs
+docs/                       architecture notes
 scripts/                    production verify + seeding scripts
 ```
 
-`docs/ARCHITECTURE-NOTES.md` is the detailed internal guide (it was `CLAUDE.md` in the repo root). `docs/ai-workflow/` keeps the prompt and context-transfer files I used while building this with AI coding assistants. I kept them for transparency; they are not needed to run anything.
+`docs/ARCHITECTURE-NOTES.md` is the detailed internal guide. ShipRank was built with help from AI coding assistants; the prompt files used during development are in the git history (removed from the tree in the cleanup commit).
 
 ## Deploy (Vercel)
 
