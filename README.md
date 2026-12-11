@@ -1,59 +1,93 @@
 # ShipRank
 
-The finishing service for AI-built software.
+ShipRank scans a codebase that was built with an AI coding tool (Cursor, Bolt, Lovable, Replit, v0, Claude Code and others) and grades how ready it is to ship. It checks security, accessibility, performance, data handling and other areas, and for each failure it gives the file, the reason, and a fix prompt you can paste back into your agent.
 
-> Give me what your AI built. I'll give it back finished.
+I built it because AI tools get an app to "it runs" quickly, but they regularly leave out things like auth rate limits, security headers, labelled inputs and secrets handling. ShipRank turns that gap into a list you can check and gate on in CI.
 
-## Ship License on GitHub
+## How it works
 
-Paste this as `.github/workflows/ship-license.yml`. Hold exits 1. Licensed is a notice with the grade. A printed Card URL is added to the job summary. Host is the CLI default, `https://shiprank-web-cqm7.vercel.app`.
-
-```yaml
-name: Ship License
-on:
-  pull_request:
-  push:
-jobs:
-  ship-license:
-    name: Ship License
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Ship License
-        run: npx --yes shiprank
+```
+                ┌──────────────────────────────────────────┐
+  your repo ──▶ │ @shiprank/engine                          │
+                │  profiler → checks → score → fingerprint │──▶ report / AGENTS.md
+                │  → remediation plan                       │
+                └──────────────────────────────────────────┘
+                     ▲             ▲              ▲
+             packages/cli    packages/mcp     apps/web
+            (npx shiprank)  (MCP tools for   (upload, report pages,
+                            Claude/Cursor)    leaderboard, compile API)
 ```
 
-## Structure
+There is a single implementation of "what counts as a finding": `@shiprank/engine`. The CLI, the MCP server and the web app all call it and never reimplement checks.
 
-- `apps/web` — Next.js 14+ App Router marketing/dashboard site (Tailwind v4, warm-light theme)
-- `packages/ui` — shared design tokens (`@shiprank/ui/tokens.css`) and small utilities
-- `packages/config-typescript` — shared strict `tsconfig.json` bases
+- **Engine** (`packages/engine`)
+  - Walks the tree into a `CodeProfile`.
+  - Runs pure-function checks `(profile) => CheckResult` grouped into stations: security, accessibility, performance, growth, quality, architecture, data, compliance and infrastructure.
+  - Scores the results and fingerprints which AI platform produced the code.
+  - Builds a remediation plan and an `AGENTS.md` / `.cursorrules` file.
+  - Checks with no real heuristic yet are kept at confidence 0 and excluded from scoring rather than counted as passes.
+- **CLI** (`packages/cli`, published as `shiprank`)
+  - `npx shiprank [dir]` prints the report. `--json` dumps it, `--rules` prints agent rules, and `--ci --threshold <n>` exits 1 below a score.
+  - `--upload` posts the result to the web app.
+- **MCP server** (`packages/mcp`): a stdio server exposing `shiprank_scan`, `shiprank_check_diff` and `shiprank_get_rules`, so an agent can check its own work before it says it is done.
+- **Compile** (`packages/compile`)
+  - Rewrites a loose "vibe" prompt into a structured brief (STACK / BUILD / CONSTRAINTS / OUTPUT) using the Anthropic API.
+  - The model's CONSTRAINTS section is not trusted. It is replaced with constraints from a stack-aware catalog in code.
+  - If the API call fails, it falls back to a deterministic brief.
+- **Web** (`apps/web`)
+  - Next.js App Router.
+  - Covers scan ingestion with signed attestations, report pages, the public board, the compile page, and Stripe-gated detail.
+  - Data is stored in Supabase.
+- **Database** (`packages/database`): Supabase SQL migrations, shared types and `scoreToGrade()`.
 
-## Develop
+## Run it
+
+Requires Node 20+ and pnpm 9 (`packageManager` pins 9.15.0; `corepack pnpm@9.15.0` works).
 
 ```sh
 pnpm install
-pnpm dev
+pnpm test          # engine, cli, compile, mcp and web unit tests
+pnpm typecheck
+pnpm lint
+pnpm build
+
+# scan a project with the local CLI build
+node packages/cli/dist/bin.js path/to/project
 ```
+
+The web app needs Supabase credentials. Copy `.env.example` to `apps/web/.env.local` and fill it in; never commit real values. `ANTHROPIC_API_KEY` is optional. Without it, compile uses its deterministic fallback.
+
+Use it as a GitHub check (`.github/workflows/ship-license.example.yml`):
+
+```yaml
+- uses: actions/checkout@v4
+- run: npx --yes shiprank --ci --threshold 60
+```
+
+## Status
+
+- Working: the engine, CLI, MCP server and compile package have unit tests; see the latest local run in the commit history. The web app builds and is deployed on Vercel at https://shiprank-web-cqm7.vercel.app.
+- Heuristic, not proof: checks are static pattern checks over source files. A pass means the pattern wasn't found, not that the app is secure.
+- Some checks are still stubs (confidence 0). They're listed as not implemented and excluded from the score.
+- Payments (Stripe) and regression emails (Resend) exist in code but are optional and off without keys.
+
+## Repo layout
+
+```
+apps/web                    Next.js app (reports, board, APIs)
+packages/engine             profiler, checks, scoring, fingerprint, remediation
+packages/cli                `npx shiprank`
+packages/mcp                MCP server
+packages/compile            prompt compiler + stack constraints
+packages/database           Supabase migrations + shared types
+packages/ui                 design tokens
+packages/config-typescript  shared strict tsconfig
+docs/                       architecture notes and AI-assistant working docs
+scripts/                    production verify + seeding scripts
+```
+
+`docs/ARCHITECTURE-NOTES.md` is the detailed internal guide (it was `CLAUDE.md` in the repo root). `docs/ai-workflow/` keeps the prompt and context-transfer files I used while building this with AI coding assistants. I kept them for transparency; they are not needed to run anything.
 
 ## Deploy (Vercel)
 
-Root Directory **must** be `apps/web`. The `vercel.json` there installs and builds from the monorepo root.
-
-Required env (Project → Settings → Environment Variables), JWT only — no comments:
-
-- `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `NEXT_PUBLIC_APP_URL` (the live `https://….vercel.app` or your domain)
-
-Optional: `ANTHROPIC_API_KEY`, `UPSTASH_*`, `ATTESTATION_SECRET`, `STRIPE_*`, `RESEND_API_KEY`, `CRON_SECRET`, `GITHUB_TOKEN`.
-
-Apply `packages/database/supabase/migrations/00011_scan_jobs.sql` in the Supabase SQL editor before using Dare in production.
-
-```sh
-cd ~/Desktop/shiprank
-pnpm turbo run build --filter=@shiprank/web   # must pass locally
-git push                                       # then Vercel deploys main
-```
+Set the Root Directory to `apps/web`; its `vercel.json` installs and builds from the monorepo root. Required env vars are `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `NEXT_PUBLIC_APP_URL`. Optional ones are `ANTHROPIC_API_KEY`, `UPSTASH_*`, `ATTESTATION_SECRET`, `STRIPE_*`, `RESEND_API_KEY`, `CRON_SECRET` and `GITHUB_TOKEN`. Apply the migrations in `packages/database/supabase/migrations/` before first use.
